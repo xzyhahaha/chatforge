@@ -2,6 +2,8 @@
 
 ChatForge 是一个类 ChatGPT 产品形态的 AI 对话与图片生成网站。项目使用 Next.js 全栈方案，OpenAI API Key 只在服务端环境变量读取，前端不会暴露 Key。
 
+项目定位是一个可私有化部署的轻量 AI 工作台，适合个人、团队或内部业务场景快速搭建自己的对话与图片生成入口。它内置账号体系、会话管理、图片历史、分享链接、数据库限流和 Docker/Node 部署文档，重点兼顾易部署、可扩展和服务端密钥安全。
+
 非 Docker 部署请看：[DEPLOY_NODE.md](./DEPLOY_NODE.md)
 
 Docker 部署请看：[DEPLOY.md](./DEPLOY.md)
