@@ -32,6 +32,10 @@ function toSse(event: string, data: unknown) {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
+function toSseComment(comment: string) {
+  return `: ${comment}\n\n`;
+}
+
 function makeConversationTitle(message: string) {
   const compact = message.replace(/\s+/g, " ").trim();
   return compact.length > 32 ? `${compact.slice(0, 32)}...` : compact || "新的对话";
@@ -242,12 +246,22 @@ export async function POST(request: Request) {
     const stream = new ReadableStream({
       async start(controller) {
         let assistantText = "";
+        let isClosed = false;
+
+        const safeEnqueue = (chunk: string) => {
+          if (isClosed || request.signal.aborted) return;
+          controller.enqueue(encoder.encode(chunk));
+        };
+
+        const heartbeat = setInterval(() => {
+          safeEnqueue(toSseComment("heartbeat"));
+        }, 15000);
 
         try {
-          controller.enqueue(encoder.encode(toSse("meta", { conversationId, model })));
+          safeEnqueue(toSse("meta", { conversationId, model }));
 
           assistantText = await streamAiResponse(client, model, input, (delta) => {
-            controller.enqueue(encoder.encode(toSse("delta", { delta })));
+            safeEnqueue(toSse("delta", { delta }));
           });
 
           if (conversationId && assistantText.trim()) {
@@ -266,11 +280,13 @@ export async function POST(request: Request) {
             });
           }
 
-          controller.enqueue(encoder.encode(toSse("done", { ok: true })));
+          safeEnqueue(toSse("done", { ok: true }));
         } catch (error) {
           console.error(error);
-          controller.enqueue(encoder.encode(toSse("error", { error: getOpenAIErrorMessage(error) })));
+          safeEnqueue(toSse("error", { error: getOpenAIErrorMessage(error) }));
         } finally {
+          clearInterval(heartbeat);
+          isClosed = true;
           controller.close();
         }
       }
